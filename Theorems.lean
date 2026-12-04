@@ -2,3 +2,4 @@
 import Theorems.Busemann.A
 import Theorems.Busemann.B
 import Theorems.Busemann.Equiv
+import Theorems.Busemann.Lemmas.B2
