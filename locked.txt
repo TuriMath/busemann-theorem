@@ -1,1 +1,4 @@
 # sha256  path. Statements locked after their A<->B PR merged. Lines are only ever added (scripts/gate.py, check 6).
+e47e2e7afdf97306c4d01460b8b2062b9f7e84b2538c68a35d6edb9068716afe  Theorems/Busemann/A.lean
+523ca622a8f93d1b724db984ab8fd129cdf9e79c4860984efb5998a7f8497756  Theorems/Busemann/B.lean
+4c1629a9afd5da1fb58181fac0cba79d9bc7641ad744c399d6dc0fc38790f9f7  Theorems/Busemann/Equiv.lean
