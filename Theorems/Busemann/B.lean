@@ -3,32 +3,34 @@ import Mathlib
 /-!
 # Busemann's theorem — statement B (Gauss, blind formalizer)
 
-Source (issue TuriMath/busemann-theorem#1, Wikipedia "Busemann's theorem"; Busemann, PNAS 35 (1949)):
+Source (issue TuriMath/busemann-theorem#1, quote corrected 2026-12-04): Kim–Yaskin–Zvavitch,
+arXiv:1006.1546, §1, Theorem 1 (the classical Busemann theorem, Busemann 1949; Gardner,
+*Geometric Tomography* Thm 8.1.10):
 
-> Let K be a convex body in n-dimensional Euclidean space Rn containing the origin in its interior.
-> Let S be an (n − 2)-dimensional linear subspace of Rn. For each unit vector θ in S⊥, the orthogonal
-> complement of S, let Sθ denote the (n − 1)-dimensional hyperplane containing θ and S. Define r(θ) to
-> be the (n − 1)-dimensional volume of K ∩ Sθ. Let C be the curve {θr(θ)} in S⊥. Then C forms the
-> boundary of a convex body in S⊥.
+> A body is a compact set with nonempty interior. [...] Lutwak introduced the notion of the
+> intersection body IK of a star body K. IK is defined by its radial function
+> ρ_IK(u) = |K ∩ u⊥|, for u ∈ S^{n−1}.
+> Here and throughout the paper, u⊥ denotes the hyperplane perpendicular to u, i.e.
+> u⊥ = {x ∈ Rn : x · u = 0}. By |A|_k, or simply |A| when there is no ambiguity, we denote the
+> k-dimensional Lebesgue measure of a set A.
+> **Theorem 1.** Let K be an origin-symmetric convex body in Rn. Then its intersection body IK is
+> convex.
 
 ## Line-by-line mapping (source → Lean)
 
-* "n-dimensional Euclidean space Rn" → `EuclideanSpace ℝ (Fin n)`, with `2 ≤ n` (S has dimension n − 2).
-* "K a convex body" → `Convex ℝ K ∧ IsCompact K` (nonempty interior follows from the next line).
-* "containing the origin in its interior" → `(0 : E n) ∈ interior K`.
-* "S an (n − 2)-dimensional linear subspace" → `S : Submodule ℝ (E n)`, `Module.finrank ℝ S = n - 2`.
-* "unit vector θ in S⊥" → `θ ∈ Sᗮ ∧ ‖θ‖ = 1`.
-* "Sθ the hyperplane containing θ and S" → `S ⊔ ℝ ∙ θ` (the span of S and θ; it has dimension n − 1).
-* "r(θ) the (n − 1)-dim volume of K ∩ Sθ" → `r S K θ`: the Lebesgue measure (`volume`, from the inner
-  product structure) on the subspace `S ⊔ ℝ ∙ θ` of the points of K lying in it, as a real number
-  (finite, since K is compact).
-* "C the curve {θ r(θ)} in S⊥" → `C S K = {x | ∃ θ, θ ∈ Sᗮ ∧ ‖θ‖ = 1 ∧ x = r S K θ • θ}`.
-* "C forms the boundary of a convex body in S⊥" → following the issue's note, the region
-  `L = {t • θ | θ unit in Sᗮ, 0 ≤ t ≤ r θ}` is
-  - contained in `Sᗮ`, convex and compact,
-  - has a point interior *relative to* `Sᗮ` (an ε-ball of `Sᗮ` around it lies in L), and
-  - its boundary relative to `Sᗮ` is exactly C. The relative boundary is written elementarily:
-    points `x ∈ Sᗮ` such that every ε-ball around x meets both L and `Sᗮ \ L`.
+* "Rn" → `E n = EuclideanSpace ℝ (Fin n)`, with `2 ≤ n` (issue note: n ≥ 2).
+* "body: compact set with nonempty interior" → `IsCompact K ∧ (interior K).Nonempty`.
+* "convex" → `Convex ℝ K`.
+* "origin-symmetric" (K = −K) → `∀ x, x ∈ K → -x ∈ K` (applied twice this gives K = −K).
+* "u ∈ S^{n−1}" → `‖u‖ = 1`.
+* "u⊥ = {x : x · u = 0}" → `perp u = LinearMap.ker (innerₛₗ ℝ u)`, the linear subspace of all x
+  with `⟪u, x⟫ = 0` (checked by `mem_perp` below).
+* "|K ∩ u⊥|, the (n − 1)-dim Lebesgue measure" → `ρ K u`: the Lebesgue measure `volume` of the
+  inner product space `perp u` applied to the points of K lying in it, as a real number (finite,
+  K being compact). It is normalised as genuine length: see the check `ρ = 2` for the unit disc.
+* "IK defined by its radial function ρ_IK" → issue note: `IK = {t u : ‖u‖ = 1, 0 ≤ t ≤ ρ(u)}`.
+* "IK is convex" → written out elementarily: for x, y ∈ IK and a, b ≥ 0 with a + b = 1,
+  `a • x + b • y ∈ IK`.
 -/
 
 namespace TuriMath.Busemann.B
@@ -38,95 +40,81 @@ open MeasureTheory
 /-- Euclidean n-space. -/
 abbrev E (n : ℕ) := EuclideanSpace ℝ (Fin n)
 
-/-- `r(θ)`: the (n − 1)-dimensional volume of `K ∩ Sθ`, where `Sθ = S ⊔ ℝ ∙ θ`, measured with the
-Lebesgue measure of the inner product space `Sθ`. -/
-noncomputable def r {n : ℕ} (S : Submodule ℝ (E n)) (K : Set (E n)) (θ : E n) : ℝ :=
-  (volume (((↑) : ↥(S ⊔ ℝ ∙ θ) → E n) ⁻¹' K)).toReal
+/-- The hyperplane `u⊥ = {x : x · u = 0}`, as a linear subspace. -/
+noncomputable def perp {n : ℕ} (u : E n) : Submodule ℝ (E n) := LinearMap.ker (innerₛₗ ℝ u)
 
-/-- The curve `C = {θ r(θ) : θ a unit vector of S⊥}`. -/
-def C {n : ℕ} (S : Submodule ℝ (E n)) (K : Set (E n)) : Set (E n) :=
-  {x | ∃ θ : E n, θ ∈ Sᗮ ∧ ‖θ‖ = 1 ∧ x = r S K θ • θ}
+/-- `ρ_IK(u) = |K ∩ u⊥|`, the (n − 1)-dimensional Lebesgue measure of the section. -/
+noncomputable def ρ {n : ℕ} (K : Set (E n)) (u : E n) : ℝ :=
+  (volume (((↑) : ↥(perp u) → E n) ⁻¹' K)).toReal
 
-/-- The region bounded by C: `{t θ : θ a unit vector of S⊥, 0 ≤ t ≤ r(θ)}`. -/
-def L {n : ℕ} (S : Submodule ℝ (E n)) (K : Set (E n)) : Set (E n) :=
-  {x | ∃ θ : E n, θ ∈ Sᗮ ∧ ‖θ‖ = 1 ∧ ∃ t : ℝ, 0 ≤ t ∧ t ≤ r S K θ ∧ x = t • θ}
+/-- The intersection body `IK = {t u : u a unit vector, 0 ≤ t ≤ ρ(u)}`. -/
+def IK {n : ℕ} (K : Set (E n)) : Set (E n) :=
+  {x | ∃ u : E n, ‖u‖ = 1 ∧ ∃ t : ℝ, 0 ≤ t ∧ t ≤ ρ K u ∧ x = t • u}
 
-/-- Busemann's theorem (1949). -/
+/-- Busemann's theorem (1949): the intersection body of an origin-symmetric convex body is
+convex. -/
 def Statement : Prop :=
   ∀ (n : ℕ), 2 ≤ n →
-  ∀ (K : Set (E n)), Convex ℝ K → IsCompact K → (0 : E n) ∈ interior K →
-  ∀ (S : Submodule ℝ (E n)), Module.finrank ℝ S = n - 2 →
-    -- L is a convex body in S⊥ ...
-    L S K ⊆ (Sᗮ : Set (E n)) ∧ Convex ℝ (L S K) ∧ IsCompact (L S K) ∧
-    (∃ x ∈ L S K, ∃ ε > 0, ∀ y ∈ Sᗮ, dist y x < ε → y ∈ L S K) ∧
-    -- ... whose boundary relative to S⊥ is exactly C.
-    {x | x ∈ Sᗮ ∧ ∀ ε > 0, (∃ y ∈ L S K, dist x y < ε) ∧
-        (∃ y ∈ Sᗮ, y ∉ L S K ∧ dist x y < ε)} = C S K
+  ∀ (K : Set (E n)), Convex ℝ K → IsCompact K → (interior K).Nonempty →
+    (∀ x, x ∈ K → -x ∈ K) →
+    ∀ x ∈ IK K, ∀ y ∈ IK K, ∀ a b : ℝ, 0 ≤ a → 0 ≤ b → a + b = 1 → a • x + b • y ∈ IK K
+
+/-- `perp u` really is `{x : x · u = 0}`. -/
+lemma mem_perp {n : ℕ} (u x : E n) : x ∈ perp u ↔ inner ℝ x u = 0 := by
+  simp [perp, real_inner_comm]
 
 /-! ## Sanity section: the hypotheses can all hold at once -/
 
-/-- n = 2, K = closed unit disc, S = {0}. -/
+/-- n = 2, K = closed unit disc: convex, compact, nonempty interior, origin-symmetric. -/
 example :
     2 ≤ 2 ∧ Convex ℝ (Metric.closedBall (0 : E 2) 1) ∧ IsCompact (Metric.closedBall (0 : E 2) 1) ∧
-    (0 : E 2) ∈ interior (Metric.closedBall (0 : E 2) 1) ∧
-    Module.finrank ℝ (⊥ : Submodule ℝ (E 2)) = 2 - 2 := by
-  refine ⟨le_rfl, convex_closedBall _ _, isCompact_closedBall _ _, ?_, by simp⟩
-  rw [interior_closedBall _ one_ne_zero]
-  exact Metric.mem_ball_self one_pos
+    (interior (Metric.closedBall (0 : E 2) 1)).Nonempty ∧
+    (∀ x, x ∈ Metric.closedBall (0 : E 2) 1 → -x ∈ Metric.closedBall (0 : E 2) 1) := by
+  refine ⟨le_rfl, convex_closedBall _ _, isCompact_closedBall _ _, ?_, ?_⟩
+  · rw [interior_closedBall _ one_ne_zero]
+    exact ⟨0, Metric.mem_ball_self one_pos⟩
+  · intro x hx
+    simpa using hx
 
-/-- n = 3, K = closed unit ball, S = the line through e₂. -/
+/-- n = 3, K = closed unit ball: same. -/
 example :
     2 ≤ 3 ∧ Convex ℝ (Metric.closedBall (0 : E 3) 1) ∧ IsCompact (Metric.closedBall (0 : E 3) 1) ∧
-    (0 : E 3) ∈ interior (Metric.closedBall (0 : E 3) 1) ∧
-    Module.finrank ℝ (ℝ ∙ (EuclideanSpace.single 2 1 : E 3)) = 3 - 2 := by
+    (interior (Metric.closedBall (0 : E 3) 1)).Nonempty ∧
+    (∀ x, x ∈ Metric.closedBall (0 : E 3) 1 → -x ∈ Metric.closedBall (0 : E 3) 1) := by
   refine ⟨by norm_num, convex_closedBall _ _, isCompact_closedBall _ _, ?_, ?_⟩
   · rw [interior_closedBall _ one_ne_zero]
-    exact Metric.mem_ball_self one_pos
-  · rw [finrank_span_singleton]
-    simp
+    exact ⟨0, Metric.mem_ball_self one_pos⟩
+  · intro x hx
+    simpa using hx
 
 /-! ## Concrete checks -/
 
-/-- n = 2, S = {0}: every unit vector is in S⊥ = ℝ², e.g. θ = e₀, and then Sθ = ℝ ∙ e₀ is a line
-(dimension n − 1 = 1). -/
-example :
-    (EuclideanSpace.single 0 1 : E 2) ∈ (⊥ : Submodule ℝ (E 2))ᗮ ∧
-    ‖(EuclideanSpace.single 0 1 : E 2)‖ = 1 ∧
-    Module.finrank ℝ ↥((⊥ : Submodule ℝ (E 2)) ⊔ ℝ ∙ (EuclideanSpace.single 0 1 : E 2)) = 2 - 1 := by
-  refine ⟨by simp, by simp, ?_⟩
-  rw [bot_sup_eq, finrank_span_singleton]
-  simp
+/-- e₁ ⊥ e₀ in ℝ²: (0,1) · (1,0) = 0. -/
+example : (EuclideanSpace.single 1 1 : E 2) ∈ perp (EuclideanSpace.single 0 1) := by
+  rw [mem_perp]; simp [EuclideanSpace.inner_single_left]
 
-/-- n = 3, S = ℝ ∙ e₂: θ = e₀ is a unit vector of S⊥ (⟪e₂, e₀⟫ = 0), and Sθ = span{e₂, e₀} is a plane
-(dimension n − 1 = 2). -/
-example :
-    (EuclideanSpace.single 0 1 : E 3) ∈ (ℝ ∙ (EuclideanSpace.single 2 1 : E 3))ᗮ ∧
-    ‖(EuclideanSpace.single 0 1 : E 3)‖ = 1 ∧
-    Module.finrank ℝ ↥((ℝ ∙ (EuclideanSpace.single 2 1 : E 3)) ⊔
-      ℝ ∙ (EuclideanSpace.single 0 1 : E 3)) = 3 - 1 := by
-  have hθ : (EuclideanSpace.single 0 1 : E 3) ∈ (ℝ ∙ (EuclideanSpace.single 2 1 : E 3))ᗮ := by
-    rw [Submodule.mem_orthogonal_singleton_iff_inner_right]
-    simp [EuclideanSpace.inner_single_left]
-  refine ⟨hθ, by simp, ?_⟩
-  have hinf : (ℝ ∙ (EuclideanSpace.single 2 1 : E 3)) ⊓ ℝ ∙ (EuclideanSpace.single 0 1 : E 3) = ⊥ :=
-    eq_bot_iff.2 <| (inf_le_inf_left _ ((Submodule.span_singleton_le_iff_mem _ _).2 hθ)).trans
-      (Submodule.inf_orthogonal_eq_bot _).le
-  have h := Submodule.finrank_sup_add_finrank_inf_eq (ℝ ∙ (EuclideanSpace.single 2 1 : E 3))
-    (ℝ ∙ (EuclideanSpace.single 0 1 : E 3))
-  rw [hinf, finrank_bot, finrank_span_singleton (by simp), finrank_span_singleton (by simp)] at h
-  omega
+/-- e₀ ∉ e₀⊥ in ℝ²: (1,0) · (1,0) = 1 ≠ 0. -/
+example : (EuclideanSpace.single 0 1 : E 2) ∉ perp (EuclideanSpace.single 0 1) := by
+  rw [mem_perp]; simp
 
-/-- Value check of r: n = 2, K = closed unit disc, S = {0}, θ = e₀. Then K ∩ Sθ is the segment
-[−e₀, e₀], so r(θ) = 2 (its length). This confirms `r` is genuine length/area, not an unnormalised
-Hausdorff measure. -/
-example : r (⊥ : Submodule ℝ (E 2)) (Metric.closedBall 0 1) (EuclideanSpace.single 0 1) = 2 := by
-  set V := (⊥ : Submodule ℝ (E 2)) ⊔ ℝ ∙ (EuclideanSpace.single 0 1 : E 2) with hV
+/-- `perp u` is the orthogonal complement of the line through u. -/
+lemma perp_eq {n : ℕ} (u : E n) : perp u = (ℝ ∙ u)ᗮ := by
+  ext x
+  rw [mem_perp, Submodule.mem_orthogonal_singleton_iff_inner_right, real_inner_comm]
+
+/-- Value check of ρ: n = 2, K = closed unit disc, u = e₀. Then K ∩ u⊥ is the segment from −e₁
+to e₁, so ρ(u) = 2, its length. This confirms ρ is genuine (n − 1)-dimensional Lebesgue measure,
+not an unnormalised Hausdorff measure. -/
+example : ρ (Metric.closedBall (0 : E 2) 1) (EuclideanSpace.single 0 1) = 2 := by
+  set V := perp (EuclideanSpace.single 0 1 : E 2) with hV
   have hfin : Module.finrank ℝ V = 1 := by
-    rw [hV, bot_sup_eq, finrank_span_singleton]; simp
+    have : Fact (Module.finrank ℝ (E 2) = 1 + 1) := ⟨by simp⟩
+    rw [hV, perp_eq]
+    exact Submodule.finrank_orthogonal_span_singleton (by simp)
   have hnt : Nontrivial V := Module.nontrivial_of_finrank_eq_succ hfin
   have hpre : ((↑) : V → E 2) ⁻¹' Metric.closedBall 0 1 = Metric.closedBall (0 : V) 1 := by
     ext x; simp
-  unfold r
+  unfold ρ
   rw [hpre, InnerProductSpace.volume_closedBall, hfin]
   have hG : Real.Gamma ((1 : ℕ) / 2 + 1) = √Real.pi / 2 := by
     rw [Real.Gamma_add_one (by norm_num)]
