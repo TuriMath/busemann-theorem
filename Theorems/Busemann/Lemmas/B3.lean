@@ -9,7 +9,8 @@ space (an inner product space for the star-region form), `k : ℕ` (take `k = n 
 convex, origin-symmetric set, `g : V → ℝ` concave on `D` and positive on `D`, and
 `A x = g x ^ k` for `x ∈ D`, `A x = 0` otherwise (so `A ^ (1/k)` is concave on its support `D`;
 for `k = 0`, `A` is the indicator of `D`). Assume `A` is even, `D` is bounded along every line
-through `0`, and `r u = ∫⁻_ℝ A (s u) ds` is finite for all `u` (`Profile`). Then the set
+through `0` (direction `u ≠ 0`), and `r u = ∫⁻_ℝ A (s u) ds` is finite for all `u ≠ 0`
+(`Profile`). Then the set
 `{x | x = 0 ∨ 1 ≤ r x}` is convex, and (inner product space, `Nontrivial V`) it equals
 `{t u : ‖u‖ = 1, 0 ≤ t ≤ r u}`, which is therefore convex.
 
@@ -69,8 +70,8 @@ structure Profile (k : ℕ) (A : V → ℝ≥0∞) (D : Set V) (g : V → ℝ) :
   pos : ∀ x ∈ D, 0 < g x
   eq : ∀ x, A x = if x ∈ D then ENNReal.ofReal (g x) ^ k else 0
   even : ∀ x, A (-x) = A x
-  bdd : ∀ x : V, ∃ R : ℝ, ∀ s : ℝ, R < s → s • x ∉ D
-  fin : ∀ x, rayInt A x ≠ ∞
+  bdd : ∀ x : V, x ≠ 0 → ∃ R : ℝ, ∀ s : ℝ, R < s → s • x ∉ D
+  fin : ∀ x, x ≠ 0 → rayInt A x ≠ ∞
 
 variable {k : ℕ} {A : V → ℝ≥0∞} {D : Set V} {g : V → ℝ}
 
@@ -80,7 +81,7 @@ lemma Profile.zero_mem (P : Profile k A D g) {x : V} (hx : x ∈ D) : (0 : V) �
   simpa using this
 
 /-- Facts about `A` along the line through `0` in direction `u` (when its integral is nonzero). -/
-lemma Profile.ray_facts (P : Profile k A D g) (u : V) (hu : 0 < rayInt A u) :
+lemma Profile.ray_facts (P : Profile k A D g) (u : V) (hu0 : u ≠ 0) (hu : 0 < rayInt A u) :
     ∃ ρ : ℝ, 0 < ρ ∧ (∀ s : ℝ, |s| < ρ → s • u ∈ D) ∧ (∀ s : ℝ, ρ < s → A (s • u) = 0) ∧
       ContinuousOn (fun s : ℝ => g (s • u)) (Ioo 0 ρ) ∧
       IntegrableOn (fun s : ℝ => g (s • u) ^ k) (Ioo 0 ρ) ∧
@@ -103,7 +104,7 @@ lemma Profile.ray_facts (P : Profile k A D g) (u : V) (hu : 0 < rayInt A u) :
   have hne' := hne
   obtain ⟨s0, hs0, hs0D⟩ := hne
   have h0D : (0 : V) ∈ D := P.zero_mem hs0D
-  obtain ⟨R, hR⟩ := P.bdd u
+  obtain ⟨R, hR⟩ := P.bdd u hu0
   have hbdd : BddAbove J := ⟨R, fun s hs => by
     by_contra h; push Not at h; exact hR s h hs.2⟩
   set ρ := sSup J with hρ
@@ -148,7 +149,7 @@ lemma Profile.ray_facts (P : Profile k A D g) (u : V) (hu : 0 < rayInt A u) :
     rw [hz, add_zero, ← setLIntegral_congr Ioo_ae_eq_Ioc]
     exact setLIntegral_congr_fun measurableSet_Ioo hAeq
   have hfin : ∫⁻ s in Ioo 0 ρ, ENNReal.ofReal (g (s • u) ^ k) ≠ ∞ := by
-    have := P.fin u
+    have := P.fin u hu0
     rw [rayInt_eq_two_mul A P.even, hhalf] at this
     intro h; rw [h] at this; simp at this
   have hnn : 0 ≤ᵐ[volume.restrict (Ioo 0 ρ)] fun s : ℝ => g (s • u) ^ k :=
@@ -164,11 +165,11 @@ lemma Profile.ray_facts (P : Profile k A D g) (u : V) (hu : 0 < rayInt A u) :
 
 /-- **Subadditivity of `1/Φ`** along the line through `a` and `b` (the heart of B3): if `A`'s ray
 integrals `Φ a, Φ b` are nonzero then `1/Φ(a+b) ≤ 1/Φ a + 1/Φ b`. -/
-lemma Profile.inv_rayInt_add_le (P : Profile k A D g) (a b : V) (ha : 0 < rayInt A a)
-    (hb : 0 < rayInt A b) :
+lemma Profile.inv_rayInt_add_le (P : Profile k A D g) (a b : V) (ha0 : a ≠ 0) (hb0 : b ≠ 0)
+    (ha : 0 < rayInt A a) (hb : 0 < rayInt A b) :
     (rayInt A (a + b))⁻¹ ≤ (rayInt A a)⁻¹ + (rayInt A b)⁻¹ := by
-  obtain ⟨ρa, hρa, hDa, -, hca, hia, hra⟩ := P.ray_facts a ha
-  obtain ⟨ρb, hρb, hDb, -, hcb, hib, hrb⟩ := P.ray_facts b hb
+  obtain ⟨ρa, hρa, hDa, -, hca, hia, hra⟩ := P.ray_facts a ha0 ha
+  obtain ⟨ρb, hρb, hDb, -, hcb, hib, hrb⟩ := P.ray_facts b hb0 hb
   set ma := ∫ s in Ioo 0 ρa, g (s • a) ^ k with hma
   set mb := ∫ s in Ioo 0 ρb, g (s • b) ^ k with hmb
   have hma0 : 0 < ma := by
@@ -220,13 +221,13 @@ lemma Profile.inv_rayInt_add_le (P : Profile k A D g) (a b : V) (ha : 0 < rayInt
         rw [hra, hrb, ENNReal.ofReal_add (by positivity) (by positivity),
           ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_inv_of_pos (by positivity)]
 
-lemma Profile.inv_rayInt_add_le' (P : Profile k A D g) (a b : V) :
+lemma Profile.inv_rayInt_add_le' (P : Profile k A D g) (a b : V) (ha0 : a ≠ 0) (hb0 : b ≠ 0) :
     (rayInt A (a + b))⁻¹ ≤ (rayInt A a)⁻¹ + (rayInt A b)⁻¹ := by
   rcases eq_or_ne (rayInt A a) 0 with h | h
   · rw [h]; simp
   rcases eq_or_ne (rayInt A b) 0 with h' | h'
   · rw [h']; simp
-  exact P.inv_rayInt_add_le a b (pos_iff_ne_zero.2 h) (pos_iff_ne_zero.2 h')
+  exact P.inv_rayInt_add_le a b ha0 hb0 (pos_iff_ne_zero.2 h) (pos_iff_ne_zero.2 h')
 
 /-- Scaling: `(Φ (c x))⁻¹ = |c| (Φ x)⁻¹`. -/
 lemma Profile.inv_rayInt_smul (_P : Profile k A D g) (x : V) {c : ℝ} (hc : 0 < c) :
@@ -256,18 +257,27 @@ theorem Profile.convex_region (P : Profile k A D g) :
           rw [mul_one, ← ENNReal.ofReal_one]
           exact ENNReal.ofReal_le_ofReal (one_le_inv₀ hc |>.2 hc1)
       _ ≤ _ := mul_le_mul_right hz _
-  rcases hx with rfl | hx
-  · rcases hy with rfl | hy
+  replace hx : x = 0 ∨ (x ≠ 0 ∧ 1 ≤ rayInt A x) := by
+    by_cases h : x = 0
+    · exact Or.inl h
+    · exact Or.inr ⟨h, hx.resolve_left h⟩
+  replace hy : y = 0 ∨ (y ≠ 0 ∧ 1 ≤ rayInt A y) := by
+    by_cases h : y = 0
+    · exact Or.inl h
+    · exact Or.inr ⟨h, hy.resolve_left h⟩
+  rcases hx with rfl | ⟨hx0, hx⟩
+  · rcases hy with rfl | ⟨-, hy⟩
     · left; simp
     · right; simpa using scale y b hb' hb1 hy
-  rcases hy with rfl | hy
+  rcases hy with rfl | ⟨hy0, hy⟩
   · right; simpa using scale x a ha' ha1 hx
   right
   have hxpos : 0 < rayInt A (a • x) := by
     have := scale x a ha' ha1 hx; exact lt_of_lt_of_le one_pos this
   have hypos : 0 < rayInt A (b • y) := by
     have := scale y b hb' hb1 hy; exact lt_of_lt_of_le one_pos this
-  have key := P.inv_rayInt_add_le (a • x) (b • y) hxpos hypos
+  have key := P.inv_rayInt_add_le (a • x) (b • y) (smul_ne_zero ha'.ne' hx0)
+    (smul_ne_zero hb'.ne' hy0) hxpos hypos
   rw [Profile.inv_rayInt_smul P x ha', Profile.inv_rayInt_smul P y hb'] at key
   have h1 : (rayInt A x)⁻¹ ≤ 1 := ENNReal.inv_le_one.2 hx
   have h2 : (rayInt A y)⁻¹ ≤ 1 := ENNReal.inv_le_one.2 hy
@@ -299,7 +309,8 @@ lemma star_region_eq (P : Profile k A D g) :
     · right
       rw [rayInt_smul A u ht.ne', abs_of_pos (inv_pos.2 ht)]
       have hle : ENNReal.ofReal t ≤ rayInt A u :=
-        (ENNReal.ofReal_le_iff_le_toReal (P.fin u)).2 htr
+        (ENNReal.ofReal_le_iff_le_toReal
+          (P.fin u (by rintro rfl; simp at hu))).2 htr
       calc (1 : ℝ≥0∞) = ENNReal.ofReal t⁻¹ * ENNReal.ofReal t := by
             rw [← ENNReal.ofReal_mul (inv_pos.2 ht).le, inv_mul_cancel₀ ht.ne',
               ENNReal.ofReal_one]
@@ -319,7 +330,7 @@ lemma star_region_eq (P : Profile k A D g) :
           calc _ = ENNReal.ofReal ‖x‖ * 1 := (mul_one _).symm
             _ ≤ _ := mul_le_mul_right hx _
         refine (ENNReal.ofReal_le_iff_le_toReal ?_).1 this
-        exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top (P.fin x)
+        exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top (P.fin x hx0)
       · rw [smul_smul, mul_inv_cancel₀ hn.ne', one_smul]
 
 /-- **Busemann's convexity lemma in the plane (B3).** Pinned form: see the module docstring. The

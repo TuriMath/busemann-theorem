@@ -1,0 +1,29 @@
+{
+  "slug": "Busemann",
+  "issue": "TuriMath/busemann-theorem#1",
+  "tier": 3,
+  "source": "Kim–Yaskin–Zvavitch, arXiv:1006.1546, Thm 1 (Busemann, PNAS 35 (1949); Gardner, Geometric Tomography Thm 8.1.10)",
+  "statement_provenance": "blind-double",
+  "verdict": "proved",
+  "attempts": {"formalize_rounds": 2, "equiv": 2, "prove": 2},
+  "mathlib_lemmas": [
+    "Orientation.rightAngleRotation",
+    "Orientation.inner_rightAngleRotation_self",
+    "Submodule.finrank_add_finrank_orthogonal",
+    "Submodule.inner_right_of_mem_orthogonal",
+    "Submodule.eq_of_le_of_finrank_eq",
+    "exists_linearIndependent_pair_of_one_lt_finrank",
+    "LinearIndependent.pair_iff'",
+    "finrank_span_eq_card",
+    "LinearIsometryEquiv.measurePreserving",
+    "MeasureTheory.Measure.prod_apply",
+    "MeasureTheory.Measure.measure_neg",
+    "OrthonormalBasis.volume_parallelepiped",
+    "Real.map_volume_mul_left",
+    "Real.rpow_inv_natCast_pow"
+  ],
+  "calibration": false,
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "mathlib_rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "notes": "Source first quoted from Wikipedia without origin-symmetry; Gödel refuted it (PR #2), Hilbert re-sourced. Proof split into lemmas: B1 Brunn–Minkowski / Brunn section concavity ported from TauCeti (Apache-2.0, Prékopa–Leindler route; files under Theorems/Busemann/Lemmas/TauCeti), B2 Fubini on w⊥ = Pᗮ ⊕ ℝ·Jw, B3 Busemann's planar lemma via KYZ mass transport. Assembly (Proof.lean): fix a 2-plane P through the two points, profile A(p) = vol_{Pᗮ}(K ∩ (Jp + Pᗮ)); A^(1/(n-2)) concave on its support by Brunn–Minkowski on Pᗮ, n = 2 handled by volume 1 of a point. Surprise: B3's Profile as first merged was vacuous (bdd/fin quantified over x = 0, forcing D = ∅); fixed in the proof PR to x ≠ 0."
+}
