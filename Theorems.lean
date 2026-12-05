@@ -14,3 +14,6 @@ import Theorems.Busemann.Lemmas.TauCeti.MeasureTheory.Measure.Lebesgue.BrunnMink
 import Theorems.Busemann.Lemmas.TauCeti.MeasureTheory.Measure.Support
 import Theorems.Busemann.Lemmas.TauCeti.Topology.Algebra.Group.Pointwise
 import Theorems.Busemann.Lemmas.B2
+import Theorems.Busemann.Lemmas.B3Ineq
+import Theorems.Busemann.Lemmas.B3Transport
+import Theorems.Busemann.Lemmas.B3
